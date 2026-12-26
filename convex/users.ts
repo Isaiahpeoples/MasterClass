@@ -1,7 +1,9 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery, query } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
+import { getIdentityUser, requireOwnedUser } from "./lib/auth";
+import { createUserRecord } from "./lib/writes";
 
-export const createUser = mutation({
+export const createUser = internalMutation({
 	args: {
 		email: v.string(),
 		name: v.string(),
@@ -9,28 +11,18 @@ export const createUser = mutation({
 		stripeCustomerId: v.string(),
 	},
 	handler: async (ctx, args) => {
-		const existingUser = await ctx.db
-			.query("users")
-			.withIndex("by_clerkId", (q) => q.eq("clerkId", args.clerkId))
-			.unique();
-
-		if (existingUser) {
-			console.log("User already exists");
-			return existingUser._id;
-		}
-
-		const userId = await ctx.db.insert("users", {
-			email: args.email,
-			name: args.name,
-			clerkId: args.clerkId,
-			stripeCustomerId: args.stripeCustomerId,
-		});
-
-		return userId;
+		return await createUserRecord(ctx, args);
 	},
 });
 
-export const getUserByClerkId = query({
+export const getCurrentUser = query({
+	args: {},
+	handler: async (ctx) => {
+		return await getIdentityUser(ctx);
+	},
+});
+
+export const getUserByClerkId = internalQuery({
 	args: { clerkId: v.string() },
 	handler: async (ctx, args) => {
 		return await ctx.db
@@ -40,7 +32,7 @@ export const getUserByClerkId = query({
 	},
 });
 
-export const getUserByStripeCustomerId = query({
+export const getUserByStripeCustomerId = internalQuery({
 	args: { stripeCustomerId: v.string() },
 	handler: async (ctx, args) => {
 		return await ctx.db
@@ -53,18 +45,8 @@ export const getUserByStripeCustomerId = query({
 export const getUserAccess = query({
 	args: { userId: v.id("users"), courseId: v.id("courses") },
 	handler: async (ctx, args) => {
-		const identity = await ctx.auth.getUserIdentity();
+		const user = await requireOwnedUser(ctx, args.userId);
 
-		if (!identity) {
-			throw new ConvexError("Unauthorized");
-		}
-
-		const user = await ctx.db.get(args.userId);
-		if (!user) {
-			throw new ConvexError("User not found");
-		}
-
-		// check for the subscription
 		if (user.currentSubscriptionId) {
 			const subscription = await ctx.db.get(user.currentSubscriptionId);
 			if (subscription && subscription.status === "active") {
@@ -72,7 +54,6 @@ export const getUserAccess = query({
 			}
 		}
 
-		// check for individual course access
 		const purchase = await ctx.db
 			.query("purchases")
 			.withIndex("by_userId_and_courseId", (q) => q.eq("userId", args.userId).eq("courseId", args.courseId))
@@ -83,5 +64,16 @@ export const getUserAccess = query({
 		}
 
 		return { hasAccess: false };
+	},
+});
+
+export const getCurrentUserOrThrow = query({
+	args: {},
+	handler: async (ctx) => {
+		const user = await getIdentityUser(ctx);
+		if (!user) {
+			throw new ConvexError("User not found");
+		}
+		return user;
 	},
 });

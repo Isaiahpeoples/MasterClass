@@ -1,16 +1,52 @@
 "use client";
 
+import { SignInButton, useUser } from "@clerk/nextjs";
+import { useAction } from "convex/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Check, Clock, Rocket, Star } from "lucide-react";
+import { api } from "../../../../convex/_generated/api";
+import { Check, Clock, Loader2, Rocket, Star } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 const SuccessPageContent = () => {
 	const router = useRouter();
 	const searchParams = useSearchParams();
+	const { user, isLoaded } = useUser();
+	const fulfillCheckoutSession = useAction(api.stripe.fulfillCheckoutSession);
 	const isYearly = searchParams.get("year") === "true";
+	const sessionId = searchParams.get("session_id");
+	const [isSyncing, setIsSyncing] = useState(Boolean(sessionId?.startsWith("cs_")));
+
+	useEffect(() => {
+		if (!isLoaded || !sessionId?.startsWith("cs_")) {
+			setIsSyncing(false);
+			return;
+		}
+
+		if (!user) {
+			setIsSyncing(false);
+			return;
+		}
+
+		let cancelled = false;
+
+		fulfillCheckoutSession({ sessionId })
+			.catch((error: any) => {
+				if (!cancelled) {
+					toast.error(error.message || "Payment completed, but the subscription could not be synced yet.");
+				}
+			})
+			.finally(() => {
+				if (!cancelled) setIsSyncing(false);
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [fulfillCheckoutSession, isLoaded, sessionId, user]);
 
 	const benefits = isYearly
 		? [
@@ -26,6 +62,28 @@ const SuccessPageContent = () => {
 				"Exclusive community features",
 				"Monthly live Q&A sessions",
 			];
+
+	if (!isLoaded || isSyncing) {
+		return (
+			<div className='container mx-auto px-4 py-16 max-w-4xl min-h-[60vh] flex items-center justify-center'>
+				<Loader2 className='h-8 w-8 animate-spin text-purple-600' />
+			</div>
+		);
+	}
+
+	if (!user) {
+		return (
+			<div className='container mx-auto px-4 py-16 max-w-xl text-center'>
+				<h1 className='text-3xl font-bold mb-3'>Payment received</h1>
+				<p className='text-muted-foreground mb-6'>
+					Sign back in to finish activating your Pro subscription.
+				</p>
+				<SignInButton mode='modal'>
+					<Button>Sign in to continue</Button>
+				</SignInButton>
+			</div>
+		);
+	}
 
 	return (
 		<div className='container mx-auto px-4 py-8 md:py-16 max-w-4xl h-screen'>

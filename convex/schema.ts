@@ -26,7 +26,9 @@ export default defineSchema({
 		amount: v.number(),
 		purchaseDate: v.number(), // unix timestamp
 		stripePurchaseId: v.string(),
-	}).index("by_userId_and_courseId", ["userId", "courseId"]),
+	})
+		.index("by_userId", ["userId"])
+		.index("by_userId_and_courseId", ["userId", "courseId"]),
 
 	subscriptions: defineTable({
 		userId: v.id("users"),

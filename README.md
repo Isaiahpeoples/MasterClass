@@ -22,7 +22,7 @@
 
 [![Version](https://img.shields.io/badge/version-10.0.0-blue.svg)](https://github.com/Isaiahpeoples/MasterClass)
 [![Maintenance](https://img.shields.io/badge/Maintained-yes-brightgreen.svg)](https://github.com/Isaiahpeoples/MasterClass/graphs/commit-activity)
-[![Live](https://img.shields.io/badge/Live-Demo-brightgreen)](https://master-class.fun/)
+[![Live](https://img.shields.io/badge/Live-Demo-brightgreen)](https://master-class.dev/)
 
 </div>
 <br/>
@@ -64,6 +64,7 @@ This e-commerce application can serve as a **boilerplate** for quickly integrati
 - 📧 **Email Automation** — Welcome, purchase, and subscription emails via Resend.  
 - 🚦 **Rate Limiting** — Secure APIs against abuse with Upstash.  
 - 🔐 **Authentication** — Clerk login, profile management, and secure sessions.  
+- ✨ **Demo User** — One-click sign-in for a preconfigured Clerk account that can complete test purchases.
 - 📱 **Responsive UI** — Tailored for mobile, tablet, and desktop users.  
 
 <br/>
@@ -71,7 +72,7 @@ This e-commerce application can serve as a **boilerplate** for quickly integrati
 ## 🔧 Installation & Setup 🔧
 1. **Clone the repository**:
 ```bash
-git clone https://github.com/USERNAME/MasterClass.git
+git clone https://github.com/Isaiahpeoples/MasterClass.git
 cd MasterClass
 ```
 
@@ -86,15 +87,18 @@ npm install
 # Clerk
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
 CLERK_SECRET_KEY=
+CLERK_WEBHOOK_SECRET=
 
 # Stripe
-STRIPE_PUBLIC_KEY=
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
+STRIPE_MONTHLY_PRICE_ID=
+STRIPE_YEARLY_PRICE_ID=
 
 # Convex
 CONVEX_DEPLOYMENT=
 NEXT_PUBLIC_CONVEX_URL=
+CONVEX_SERVER_SECRET=
 
 # Resend (Emails)
 RESEND_API_KEY=
@@ -102,24 +106,51 @@ RESEND_API_KEY=
 # Upstash (Rate Limiting)
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
+
+# App
+NEXT_PUBLIC_APP_URL=http://localhost:3001
+NEXT_PUBLIC_DEMO_USER_EMAIL=demo@masterclass.dev
+DEMO_USER_EMAIL=demo@masterclass.dev
 ```
 
-4. **Start the development server**:
+The same Stripe, Redis, Clerk webhook, `CONVEX_SERVER_SECRET`, and app URL values also need to be set in the Convex dashboard, because checkout and webhooks run in Convex.
+
+Use `http://localhost:3001` locally when port 3000 is already in use. Before a production deploy, set `NEXT_PUBLIC_APP_URL` to `https://master-class.dev` in both the Next.js host and the Convex dashboard. The older `master-class.fun` hostname is not serving the app.
+
+4. **Start Convex and the development server**:
 ```bash
+npx convex dev
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3001](http://localhost:3001) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Webhooks
+Point Clerk at the Convex HTTP endpoint:
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+```text
+https://<your-deployment>.convex.site/clerk-webhook
+```
+
+For local Stripe testing, forward events to the Next.js route:
+
+```bash
+stripe listen --forward-to localhost:3001/api/webhooks/stripe
+```
+
+In production, you can send Stripe events to either:
+
+```text
+https://master-class.dev/api/webhooks/stripe
+https://<your-deployment>.convex.site/stripe-webhook
+```
+
+Use the matching webhook signing secret for whichever endpoint you choose.
+
+### Demo account
+Click **Demo User** in the navbar. The app creates or reuses a Clerk user at `demo@masterclass.dev`, signs that user in, and attaches a Stripe test payment method. Demo enrollments and Pro plans then complete in Stripe test mode without opening the card form.
+
+After a demo or paid enrollment, open a course and use **Start Course** to launch the player, lesson list, and downloadable materials.
 
 <br/>
 
@@ -153,7 +184,7 @@ To learn more about the technologies used in this project:
 ## 🌐 Live Demo
 
 Check out the live version:  
-👉 [MasterClass Live Demo](https://master-class.fun/)
+👉 [MasterClass Live Demo](https://master-class.dev/)
 
 <br/>
 

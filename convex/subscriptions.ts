@@ -1,11 +1,17 @@
-import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { v } from "convex/values";
+import { internalMutation, query } from "./_generated/server";
+import { requireOwnedUser } from "./lib/auth";
+import {
+	clearUserSubscriptionRecord,
+	removeSubscriptionRecord,
+	upsertSubscriptionRecord,
+} from "./lib/writes";
 
 export const getUserSubscription = query({
 	args: { userId: v.id("users") },
 	handler: async (ctx, args) => {
-		const user = await ctx.db.get(args.userId);
-		if (!user?.currentSubscriptionId) return null;
+		const user = await requireOwnedUser(ctx, args.userId);
+		if (!user.currentSubscriptionId) return null;
 
 		const subscription = await ctx.db.get(user.currentSubscriptionId);
 		if (!subscription) return null;
@@ -14,7 +20,7 @@ export const getUserSubscription = query({
 	},
 });
 
-export const upsertSubscription = mutation({
+export const upsertSubscription = internalMutation({
 	args: {
 		userId: v.id("users"),
 		stripeSubscriptionId: v.string(),
@@ -25,47 +31,22 @@ export const upsertSubscription = mutation({
 		cancelAtPeriodEnd: v.boolean(),
 	},
 	handler: async (ctx, args) => {
-		const existingSubscription = await ctx.db
-			.query("subscriptions")
-			.withIndex("by_stripeSubscriptionId", (q) => q.eq("stripeSubscriptionId", args.stripeSubscriptionId))
-			.unique();
-
-		if (existingSubscription) {
-			await ctx.db.patch(existingSubscription._id, args);
-		} else {
-			const subscriptionId = await ctx.db.insert("subscriptions", args);
-			await ctx.db.patch(args.userId, { currentSubscriptionId: subscriptionId });
-		}
-
-		return { success: true };
+		return await upsertSubscriptionRecord(ctx, args);
 	},
 });
 
-export const removeSubscription = mutation({
+export const removeSubscription = internalMutation({
 	args: {
 		stripeSubscriptionId: v.string(),
 	},
 	handler: async (ctx, args) => {
-		const subscription = await ctx.db
-			.query("subscriptions")
-			.withIndex("by_stripeSubscriptionId", (q) => q.eq("stripeSubscriptionId", args.stripeSubscriptionId))
-			.unique();
+		return await removeSubscriptionRecord(ctx, args.stripeSubscriptionId);
+	},
+});
 
-		if (!subscription) {
-			throw new ConvexError("Subscription not found");
-		}
-
-		const user = await ctx.db
-			.query("users")
-			.withIndex("by_currentSubscriptionId", (q) => q.eq("currentSubscriptionId", subscription._id))
-			.unique();
-
-		if (user) {
-			await ctx.db.patch(user._id, { currentSubscriptionId: undefined });
-		}
-
-		await ctx.db.delete(subscription._id);
-
-		return { success: true };
+export const clearUserSubscription = internalMutation({
+	args: { userId: v.id("users") },
+	handler: async (ctx, args) => {
+		return await clearUserSubscriptionRecord(ctx, args.userId);
 	},
 });

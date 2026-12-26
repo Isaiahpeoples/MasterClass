@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { internalMutation, query } from "./_generated/server";
 
 export const getCourses = query({
 	args: {},
@@ -13,5 +13,30 @@ export const getCourseById = query({
 	args: { courseId: v.id("courses") },
 	handler: async (ctx, args) => {
 		return await ctx.db.get(args.courseId);
+	},
+});
+
+export const seedCourses = internalMutation({
+	args: {
+		courses: v.array(
+			v.object({
+				title: v.string(),
+				description: v.string(),
+				imageUrl: v.string(),
+				price: v.number(),
+			})
+		),
+	},
+	handler: async (ctx, args) => {
+		const existing = await ctx.db.query("courses").collect();
+		if (existing.length > 0) {
+			return { inserted: 0, skipped: true };
+		}
+
+		for (const course of args.courses) {
+			await ctx.db.insert("courses", course);
+		}
+
+		return { inserted: args.courses.length, skipped: false };
 	},
 });

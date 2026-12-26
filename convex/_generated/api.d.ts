@@ -15,7 +15,11 @@ import type {
 } from "convex/server";
 import type * as courses from "../courses.js";
 import type * as http from "../http.js";
+import type * as lib_auth from "../lib/auth.js";
+import type * as lib_serverSecret from "../lib/serverSecret.js";
+import type * as lib_writes from "../lib/writes.js";
 import type * as purchases from "../purchases.js";
+import type * as server from "../server.js";
 import type * as stripe from "../stripe.js";
 import type * as subscriptions from "../subscriptions.js";
 import type * as users from "../users.js";
@@ -31,7 +35,11 @@ import type * as users from "../users.js";
 declare const fullApi: ApiFromModules<{
   courses: typeof courses;
   http: typeof http;
+  "lib/auth": typeof lib_auth;
+  "lib/serverSecret": typeof lib_serverSecret;
+  "lib/writes": typeof lib_writes;
   purchases: typeof purchases;
+  server: typeof server;
   stripe: typeof stripe;
   subscriptions: typeof subscriptions;
   users: typeof users;

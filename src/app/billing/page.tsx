@@ -1,20 +1,25 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { AlertTriangle, CheckCircle2, CreditCard, Loader2, Zap } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CreditCard, Loader2, Trash2, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { toast } from "sonner";
+import { isDemoEmail } from "@/lib/demo";
+import ResetDemoButton from "@/components/ResetDemoButton";
 
 const BillingPage = () => {
 	const { user } = useUser();
 	const [isLoading, setIsLoading] = useState(false);
+	const [isRemoving, setIsRemoving] = useState(false);
+	const isDemoUser = isDemoEmail(user?.primaryEmailAddress?.emailAddress);
+	const cancelCurrentSubscription = useAction(api.stripe.cancelCurrentSubscription);
 
-	const userData = useQuery(api.users.getUserByClerkId, user ? { clerkId: user?.id } : "skip");
+	const userData = useQuery(api.users.getCurrentUser, user ? {} : "skip");
 
 	const subscription = useQuery(api.subscriptions.getUserSubscription, userData ? { userId: userData?._id } : "skip");
 
@@ -32,11 +37,26 @@ const BillingPage = () => {
 		}
 	};
 
+	const handleRemoveSubscription = async () => {
+		const confirmed = window.confirm(
+			"Remove this subscription now? You will lose Pro access and can subscribe again afterward."
+		);
+		if (!confirmed) return;
+
+		setIsRemoving(true);
+		try {
+			await cancelCurrentSubscription({});
+			toast.success("Subscription removed.");
+		} catch (error: any) {
+			toast.error(error.message || "Unable to remove the subscription.");
+		} finally {
+			setIsRemoving(false);
+		}
+	};
+
 	const formatDate = (timestamp: number): string => {
-		// Convert Unix timestamp (seconds) to milliseconds
 		const date = new Date(timestamp * 1000);
 
-		// Format options for consistent date display
 		const options: Intl.DateTimeFormatOptions = {
 			year: "numeric",
 			month: "long",
@@ -46,9 +66,17 @@ const BillingPage = () => {
 		return date.toLocaleDateString("en-US", options);
 	};
 
+	if (!user) {
+		return (
+			<div className='flex items-center justify-center min-h-[60vh]'>
+				<p className='text-muted-foreground'>Sign in to manage billing.</p>
+			</div>
+		);
+	}
+
 	if (!userData || subscription === undefined) {
 		return (
-			<div className='flex items-center justify-center min-h-screen'>
+			<div className='flex items-center justify-center min-h-[60vh]'>
 				<Loader2 className='w-8 h-8 animate-spin text-purple-600' />
 			</div>
 		);
@@ -102,10 +130,29 @@ const BillingPage = () => {
 							)}
 						</CardContent>
 
-						<CardFooter className='flex justify-end bg-gray-50 mt-6'>
+						<CardFooter className='flex flex-col sm:flex-row justify-end gap-3 bg-gray-50 mt-6'>
+							{isDemoUser && <ResetDemoButton redirectTo='/billing' />}
+							<Button
+								variant='outline'
+								onClick={handleRemoveSubscription}
+								disabled={isRemoving || isLoading}
+								className='text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700'
+							>
+								{isRemoving ? (
+									<>
+										<Loader2 className='mr-2 h-4 w-4 animate-spin' />
+										Removing...
+									</>
+								) : (
+									<>
+										<Trash2 className='mr-2 h-4 w-4' />
+										Remove Subscription
+									</>
+								)}
+							</Button>
 							<Button
 								onClick={handleManageBilling}
-								disabled={isLoading}
+								disabled={isLoading || isRemoving}
 								className='bg-purple-600 hover:bg-purple-700 text-white'
 							>
 								{isLoading ? (
@@ -135,12 +182,15 @@ const BillingPage = () => {
 							<p className='text-lg mb-6 text-gray-700'>
 								Get access to exclusive content and features with our Pro plan.
 							</p>
-							<Link href='/pro'>
-								<Button className='bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-full transition-all duration-200 ease-in-out transform hover:scale-105 hover:shadow-lg'>
-									<Zap className='mr-2 h-5 w-5' />
-									Explore Pro Plans
-								</Button>
-							</Link>
+							<div className='flex flex-col sm:flex-row items-center justify-center gap-3'>
+								<Link href='/pro'>
+									<Button className='bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-full transition-all duration-200 ease-in-out transform hover:scale-105 hover:shadow-lg'>
+										<Zap className='mr-2 h-5 w-5' />
+										Explore Pro Plans
+									</Button>
+								</Link>
+								{isDemoUser && <ResetDemoButton redirectTo='/courses' />}
+							</div>
 						</CardContent>
 					</>
 				)}

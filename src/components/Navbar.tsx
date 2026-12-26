@@ -1,11 +1,14 @@
-import { SignedIn, SignedOut, SignInButton, SignOutButton, SignUpButton, UserButton } from "@clerk/nextjs";
-import { BookOpenIcon, CreditCardIcon, GraduationCap, LogOutIcon, ZapIcon } from "lucide-react";
+"use client";
+
+import { SignedIn, SignedOut, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { BookOpenIcon, CreditCardIcon, GraduationCap, ZapIcon } from "lucide-react";
 import Link from "next/link";
+import DemoUserButton from "./DemoUserButton";
 import { Button } from "./ui/button";
 
 const Navbar = () => {
 	return (
-		<nav className='flex justify-between items-center py-4 px-6 bg-background border-b'>
+		<nav className='flex justify-between items-center py-4 px-6 bg-white/80 backdrop-blur-sm border-b sticky top-0 z-50'>
 			<Link href={"/"} className='text-xl font-extrabold text-primary flex items-center gap-2'>
 				MasterClass <GraduationCap className='size-6' />
 			</Link>
@@ -29,36 +32,25 @@ const Navbar = () => {
 
 				<SignedIn>
 					<Link href={"/billing"}>
-						<Button variant={"outline"} size={"sm"} className='flex items-center gap-2 text-black'>
+						<Button variant={"outline"} size={"sm"} className='flex items-center gap-2'>
 							<CreditCardIcon className='size-4' />
 							<span className='hidden sm:inline'>Billing</span>
 						</Button>
 					</Link>
-				</SignedIn>
-
-				{/* this will only be shown if user is signed in */}
-				<UserButton />
-
-				<SignedIn>
-					<SignOutButton>
-						<Button variant='outline' size='sm' className='hidden sm:flex items-center gap-2 text-black'>
-							<LogOutIcon className='h-4 w-4' />
-							<span className='hidden sm:inline'>Log out</span>
-						</Button>
-					</SignOutButton>
+					<UserButton />
 				</SignedIn>
 
 				<SignedOut>
+					<DemoUserButton />
 					<SignInButton mode='modal'>
 						<Button variant='outline' size='sm'>
 							Log in
 						</Button>
 					</SignInButton>
-				</SignedOut>
-
-				<SignedOut>
 					<SignUpButton mode='modal'>
-						<Button size={"sm"}>Sign Up</Button>
+						<Button size={"sm"} className='hidden sm:inline-flex'>
+							Sign Up
+						</Button>
 					</SignUpButton>
 				</SignedOut>
 			</div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
+import { SignInButton, useUser } from "@clerk/nextjs";
 import { useAction, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { PRO_PLANS } from "@/constants";
@@ -9,19 +9,25 @@ import { Check, Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
+import { isDemoEmail } from "@/lib/demo";
+import { useRouter } from "next/navigation";
+import ResetDemoButton from "@/components/ResetDemoButton";
+import Link from "next/link";
 
 const ProPage = () => {
 	const [loadingPlan, setLoadingPlan] = useState("");
 	const { user, isLoaded: isUserLoaded } = useUser();
+	const router = useRouter();
+	const isDemoUser = isDemoEmail(user?.primaryEmailAddress?.emailAddress);
 
-	const userData = useQuery(api.users.getUserByClerkId, user ? { clerkId: user?.id } : "skip");
+	const userData = useQuery(api.users.getCurrentUser, user ? {} : "skip");
 	const userSubscription = useQuery(
 		api.subscriptions.getUserSubscription,
 		userData ? { userId: userData?._id } : "skip"
 	);
 
-	const isYearlySubscriptionActive = userSubscription?.status === "active" && userSubscription.planType === "year";
 	const createProPlanCheckoutSession = useAction(api.stripe.createProPlanCheckoutSession);
+	const completeDemoProSubscription = useAction(api.stripe.completeDemoProSubscription);
 
 	const handlePlanSelection = async (planId: "month" | "year") => {
 		if (!user) {
@@ -35,7 +41,16 @@ const ProPage = () => {
 
 		setLoadingPlan(planId);
 		try {
-			const result = await createProPlanCheckoutSession({ planId });
+			if (isDemoUser) {
+				const result = await completeDemoProSubscription({ planId });
+				router.push(result.successPath);
+				return;
+			}
+
+			const result = await createProPlanCheckoutSession({
+				planId,
+				origin: window.location.origin,
+			});
 			if (result.checkoutUrl) {
 				window.location.href = result.checkoutUrl;
 			}
@@ -43,7 +58,7 @@ const ProPage = () => {
 			if (error.message.includes("Rate limit exceeded")) {
 				toast.error("You've tried too many times. Please try again later.");
 			} else {
-				toast.error("There was an error initiating your purchase. Please try again.");
+				toast.error(error.message || "There was an error initiating your purchase. Please try again.");
 			}
 			console.log(error);
 		} finally {
@@ -54,16 +69,43 @@ const ProPage = () => {
 	return (
 		<div className='container mx-auto px-4 py-16 max-w-6xl min-h-screen pb-24'>
 			<h1 className='text-4xl font-bold text-center mb-4 text-gray-800'>Choose Your Pro Journey</h1>
-			<p className='text-xl text-center mb-12 text-gray-600'>
+			<p className='text-xl text-center mb-8 text-gray-600'>
 				Unlock premium features and accelerate your learning
 			</p>
 
+			{isUserLoaded && !user && (
+				<div className='flex flex-col sm:flex-row items-center justify-center gap-3 mb-10'>
+					<SignInButton mode='modal'>
+						<Button size='lg' variant='outline'>
+							Log in to subscribe
+						</Button>
+					</SignInButton>
+				</div>
+			)}
+
+			{isDemoUser && (
+				<div className='bg-purple-50 border border-purple-200 p-4 mb-8 rounded-md text-center'>
+					<p className='text-purple-800'>
+						You are signed in as the demo user. Choosing a plan completes a Stripe test subscription
+						instantly.
+					</p>
+				</div>
+			)}
+
 			{isUserLoaded && userSubscription?.status === "active" && (
-				<div className='bg-blue-50 border-l-4 border-blue-500 p-4 mb-8 rounded-md'>
+				<div className='bg-blue-50 border-l-4 border-blue-500 p-4 mb-8 rounded-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3'>
 					<p className='text-blue-700'>
 						You have an active <span className='font-semibold'>{userSubscription.planType}</span>{" "}
 						subscription.
 					</p>
+					<div className='flex flex-col sm:flex-row gap-2'>
+						<Link href='/billing'>
+							<Button variant='outline' size='sm'>
+								Manage Subscription
+							</Button>
+						</Link>
+						{isDemoUser && <ResetDemoButton redirectTo='/pro' />}
+					</div>
 				</div>
 			)}
 
@@ -72,14 +114,19 @@ const ProPage = () => {
 					<Card
 						key={plan.id}
 						className={`
-               flex flex-col transition-all duration-300 ${
-					plan.highlighted
-						? "border-purple-400 shadow-lg hover:shadow-xl"
-						: "hover:border-purple-200 hover:shadow-md"
-				}
+               flex flex-col transition-all duration-300 bg-white/90 ${
+									plan.highlighted
+										? "border-purple-400 shadow-lg hover:shadow-xl"
+										: "hover:border-purple-200 hover:shadow-md"
+								}
           `}
 					>
 						<CardHeader className='flex-grow'>
+							{plan.highlighted && (
+								<p className='text-xs font-semibold uppercase tracking-wide text-purple-600 mb-2'>
+									Recommended
+								</p>
+							)}
 							<CardTitle className={`text-2xl ${plan.highlighted ? "text-purple-600" : "text-gray-800"}`}>
 								{plan.title}
 							</CardTitle>
@@ -112,8 +159,8 @@ const ProPage = () => {
 								}`}
 								onClick={() => handlePlanSelection(plan.id as "month" | "year")}
 								disabled={
-									userSubscription?.status === "active" &&
-									(userSubscription.planType === plan.id || isYearlySubscriptionActive)
+									!!loadingPlan ||
+									userSubscription?.status === "active"
 								}
 							>
 								{loadingPlan === plan.id ? (
@@ -125,8 +172,10 @@ const ProPage = () => {
 								  userSubscription?.status === "active" &&
 								  userSubscription.planType === plan.id ? (
 									"Current Plan"
-								) : isUserLoaded && plan.id === "month" && isYearlySubscriptionActive ? (
-									"Yearly Plan Active"
+								) : isUserLoaded && userSubscription?.status === "active" ? (
+									"Plan Active"
+								) : isDemoUser ? (
+									`Demo: ${plan.ctaText}`
 								) : (
 									plan.ctaText
 								)}
@@ -135,127 +184,6 @@ const ProPage = () => {
 					</Card>
 				))}
 			</div>
-
-			{/* Test Card Information - Always Visible */}
-				<div className='mt-12 p-6 bg-yellow-50 border-2 border-yellow-200 rounded-lg'>
-					<div className='text-center mb-6'>
-						<h3 className='text-xl font-bold text-yellow-800 mb-2'>⚠️ Stripe Test Card Information</h3>
-						<p className='text-yellow-700'>
-							Use these official Stripe test card numbers for testing payments (no real charges will be made)
-						</p>
-					</div>
-
-					<div className='grid md:grid-cols-2 lg:grid-cols-3 gap-6'>
-						{/* Successful Cards */}
-						<div className='bg-white p-4 rounded-lg border border-yellow-200'>
-							<h4 className='font-semibold text-green-700 mb-3'>✅ Successful Payments</h4>
-							<div className='space-y-2 text-sm'>
-								<div>
-									<p className='font-medium'>Visa</p>
-									<p className='font-mono text-gray-600'>4242 4242 4242 4242</p>
-								</div>
-								<div>
-									<p className='font-medium'>Visa (Debit)</p>
-									<p className='font-mono text-gray-600'>4000 0566 5566 5556</p>
-								</div>
-								<div>
-									<p className='font-medium'>Mastercard</p>
-									<p className='font-mono text-gray-600'>5555 5555 5555 4444</p>
-								</div>
-								<div>
-									<p className='font-medium'>American Express</p>
-									<p className='font-mono text-gray-600'>3782 822463 10005</p>
-								</div>
-							</div>
-						</div>
-
-						{/* Declined Cards */}
-						<div className='bg-white p-4 rounded-lg border border-yellow-200'>
-							<h4 className='font-semibold text-red-700 mb-3'>❌ Declined Payments</h4>
-							<div className='space-y-2 text-sm'>
-								<div>
-									<p className='font-medium'>Generic Decline</p>
-									<p className='font-mono text-gray-600'>4000 0000 0000 0002</p>
-								</div>
-								<div>
-									<p className='font-medium'>Insufficient Funds</p>
-									<p className='font-mono text-gray-600'>4000 0000 0000 9995</p>
-								</div>
-								<div>
-									<p className='font-medium'>Expired Card</p>
-									<p className='font-mono text-gray-600'>4000 0000 0000 0069</p>
-								</div>
-								<div>
-									<p className='font-medium'>Incorrect CVC</p>
-									<p className='font-mono text-gray-600'>4000 0000 0000 0127</p>
-								</div>
-							</div>
-						</div>
-
-						{/* 3D Secure Cards */}
-						<div className='bg-white p-4 rounded-lg border border-yellow-200'>
-							<h4 className='font-semibold text-blue-700 mb-3'>🔐 3D Secure Required</h4>
-							<div className='space-y-2 text-sm'>
-								<div>
-									<p className='font-medium'>Requires Authentication</p>
-									<p className='font-mono text-gray-600'>4000 0025 0000 3155</p>
-								</div>
-								<div>
-									<p className='font-medium'>Always Authenticate</p>
-									<p className='font-mono text-gray-600'>4000 0027 6000 3184</p>
-								</div>
-							</div>
-						</div>
-					</div>
-
-					<div className='mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg'>
-						<h4 className='font-semibold text-blue-800 mb-2'>📝 Additional Test Details</h4>
-						<div className='text-sm text-blue-700 space-y-1'>
-							<p><strong>Expiry Date:</strong> Any future date (e.g., 12/34)</p>
-							<p><strong>CVC:</strong> Any 3 digits for Visa/MC/Discover (4 digits for Amex)</p>
-							<p><strong>ZIP Code:</strong> Any valid postal code</p>
-							<p><strong>Name:</strong> Any name</p>
-						</div>
-					</div>
-
-					<div className='mt-6 p-4 bg-green-50 border border-green-200 rounded-lg'>
-						<h4 className='font-semibold text-green-800 mb-3'>💳 Complete Test Example - Copy & Paste Ready</h4>
-						<div className='bg-white p-4 rounded border border-green-200'>
-							<p className='text-sm font-medium text-green-800 mb-3'>Use these exact test values in the Stripe checkout:</p>
-							<div className='grid grid-cols-1 md:grid-cols-2 gap-4 text-sm'>
-								<div>
-									<p className='font-medium text-gray-700'>Card Number:</p>
-									<p className='font-mono text-lg text-gray-900 bg-gray-50 p-2 rounded border'>4242 4242 4242 4242</p>
-								</div>
-								<div>
-									<p className='font-medium text-gray-700'>Expiry Date:</p>
-									<p className='font-mono text-lg text-gray-900 bg-gray-50 p-2 rounded border'>12/34</p>
-								</div>
-								<div>
-									<p className='font-medium text-gray-700'>CVC:</p>
-									<p className='font-mono text-lg text-gray-900 bg-gray-50 p-2 rounded border'>123</p>
-								</div>
-								<div>
-									<p className='font-medium text-gray-700'>ZIP Code:</p>
-									<p className='font-mono text-lg text-gray-900 bg-gray-50 p-2 rounded border'>12345</p>
-								</div>
-								<div className='md:col-span-2'>
-									<p className='font-medium text-gray-700'>Cardholder Name:</p>
-									<p className='font-mono text-lg text-gray-900 bg-gray-50 p-2 rounded border'>John Doe</p>
-								</div>
-							</div>
-							<div className='mt-3 text-xs text-green-600'>
-								<p>✅ This combination will result in a successful test payment</p>
-							</div>
-						</div>
-					</div>
-
-					<div className='mt-4 text-center'>
-						<p className='text-xs text-yellow-600'>
-							This test card information is from Stripe&apos;s official documentation and is safe for public display.
-						</p>
-					</div>
-				</div>
 		</div>
 	);
 };
