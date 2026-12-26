@@ -1,4 +1,4 @@
-import { ConvexHttpClient } from "convex/browser";
+import { fetchQuery } from "convex/nextjs";
 import { api } from "../../convex/_generated/api";
 import Link from "next/link";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, CreditCard, PlayCircle, ShieldCheck } from "lucide-react";
 import CourseCard from "@/components/CourseCard";
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
-	const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
-	const courses = await convex.query(api.courses.getCourses);
+	const courses = await fetchQuery(api.courses.getCourses);
 
 	return (
 		<div className='flex flex-col min-h-screen'>

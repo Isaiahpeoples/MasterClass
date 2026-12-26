@@ -40,6 +40,14 @@ function assertDemoCheckout(email: string) {
 	}
 }
 
+function toAbsoluteImageUrl(imageUrl: string, appUrl: string) {
+	if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
+		return imageUrl;
+	}
+
+	return `${appUrl}${imageUrl.startsWith("/") ? imageUrl : `/${imageUrl}`}`;
+}
+
 function resolveAppUrl(origin?: string) {
 	const fallback = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 	if (!origin) return fallback;
@@ -110,6 +118,8 @@ export const createCheckoutSession = action({
 			throw new ConvexError("Course not found");
 		}
 
+		const courseImageUrl = toAbsoluteImageUrl(course.imageUrl, appUrl);
+
 		const session = await stripe.checkout.sessions.create({
 			customer: user.stripeCustomerId,
 			payment_method_types: ["card"],
@@ -119,7 +129,7 @@ export const createCheckoutSession = action({
 						currency: "usd",
 						product_data: {
 							name: course.title,
-							images: [course.imageUrl],
+							images: [courseImageUrl],
 						},
 						unit_amount: Math.round(course.price * 100),
 					},
@@ -134,7 +144,7 @@ export const createCheckoutSession = action({
 				courseId: args.courseId,
 				userId: user._id,
 				courseTitle: course.title,
-				courseImageUrl: course.imageUrl,
+				courseImageUrl,
 			},
 		});
 

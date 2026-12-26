@@ -40,3 +40,27 @@ export const seedCourses = internalMutation({
 		return { inserted: args.courses.length, skipped: false };
 	},
 });
+
+export const updateCourseImages = internalMutation({
+	args: {
+		images: v.array(
+			v.object({
+				title: v.string(),
+				imageUrl: v.string(),
+			})
+		),
+	},
+	handler: async (ctx, args) => {
+		const courses = await ctx.db.query("courses").collect();
+		let updated = 0;
+
+		for (const image of args.images) {
+			const course = courses.find((item) => item.title === image.title);
+			if (!course) continue;
+			await ctx.db.patch(course._id, { imageUrl: image.imageUrl });
+			updated += 1;
+		}
+
+		return { updated };
+	},
+});

@@ -1,10 +1,11 @@
-import { ConvexHttpClient } from "convex/browser";
+import { fetchQuery } from "convex/nextjs";
 import { api } from "../../../convex/_generated/api";
 import CourseCard from "@/components/CourseCard";
 
+export const dynamic = "force-dynamic";
+
 const CoursesPage = async () => {
-	const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
-	const courses = await convex.query(api.courses.getCourses);
+	const courses = await fetchQuery(api.courses.getCourses);
 
 	return (
 		<div className='container mx-auto py-12 px-4'>
