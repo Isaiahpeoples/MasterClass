@@ -66,14 +66,26 @@ const clerkWebhook = httpAction(async (ctx, request) => {
 				stripeCustomerId: customer.id,
 			});
 
-			if (process.env.NODE_ENV === "development") {
-				await resend.emails.send({
-					from: "MasterClass <onboarding@resend.dev>",
-					to: email,
-					subject: "Welcome to MasterClass!",
-					react: WelcomeEmail({ name, url: process.env.NEXT_PUBLIC_APP_URL! }),
-				});
-			}
+			await resend.emails.send({
+				from: process.env.RESEND_FROM_EMAIL || "MasterClass <no-reply@master-class.dev>",
+				to: email,
+				subject: "Welcome to MasterClass!",
+				react: WelcomeEmail({
+					name,
+					url: (() => {
+						const configured = process.env.NEXT_PUBLIC_APP_URL || "https://master-class.dev";
+						try {
+							const appUrl = new URL(configured);
+							if (appUrl.hostname === "localhost" || appUrl.hostname === "127.0.0.1") {
+								return "https://master-class.dev";
+							}
+							return appUrl.origin;
+						} catch {
+							return "https://master-class.dev";
+						}
+					})(),
+				}),
+			});
 		} catch (error) {
 			console.error("Error creating user in Convex", error);
 			return new Response("Error creating user", { status: 500 });

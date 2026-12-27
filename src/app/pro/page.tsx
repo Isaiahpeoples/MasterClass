@@ -9,13 +9,16 @@ import { Check, Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
-import { isDemoEmail } from "@/lib/demo";
+import { isDemoEmail, isValidEmail } from "@/lib/demo";
 import { useRouter } from "next/navigation";
 import ResetDemoButton from "@/components/ResetDemoButton";
 import Link from "next/link";
+import DemoConfirmationEmailField from "@/components/DemoConfirmationEmailField";
+import { requestConfirmationEmail, saveConfirmationEmailStatus } from "@/lib/confirmationEmailClient";
 
 const ProPage = () => {
 	const [loadingPlan, setLoadingPlan] = useState("");
+	const [confirmationEmail, setConfirmationEmail] = useState("");
 	const { user, isLoaded: isUserLoaded } = useUser();
 	const router = useRouter();
 	const isDemoUser = isDemoEmail(user?.primaryEmailAddress?.emailAddress);
@@ -39,10 +42,29 @@ const ProPage = () => {
 			return;
 		}
 
+		const trimmedEmail = confirmationEmail.trim();
+		if (isDemoUser && trimmedEmail && !isValidEmail(trimmedEmail)) {
+			toast.error("Enter a valid email address for the confirmation.");
+			return;
+		}
+
 		setLoadingPlan(planId);
 		try {
 			if (isDemoUser) {
 				const result = await completeDemoProSubscription({ planId });
+				try {
+					await requestConfirmationEmail({
+						type: "pro",
+						recipientEmail: trimmedEmail,
+					});
+				} catch {
+					saveConfirmationEmailStatus({
+						sent: false,
+						skipped: false,
+						email: "",
+						error: "Failed to send confirmation email",
+					});
+				}
 				router.push(result.successPath);
 				return;
 			}
@@ -84,11 +106,19 @@ const ProPage = () => {
 			)}
 
 			{isDemoUser && (
-				<div className='bg-purple-50 border border-purple-200 p-4 mb-8 rounded-md text-center'>
-					<p className='text-purple-800'>
+				<div className='bg-purple-50 border border-purple-200 p-4 mb-8 rounded-md space-y-4'>
+					<p className='text-purple-800 text-center'>
 						You are signed in as the demo user. Choosing a plan completes a Stripe test subscription
 						instantly.
 					</p>
+					{userSubscription?.status !== "active" && (
+						<DemoConfirmationEmailField
+							id='demo-pro-confirmation-email'
+							value={confirmationEmail}
+							onChange={setConfirmationEmail}
+							disabled={Boolean(loadingPlan)}
+						/>
+					)}
 				</div>
 			)}
 

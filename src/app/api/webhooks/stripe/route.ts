@@ -2,10 +2,12 @@ import Stripe from "stripe";
 import stripe from "@/lib/stripe";
 import { api } from "../../../../../convex/_generated/api";
 import { Id } from "../../../../../convex/_generated/dataModel";
-import resend from "@/lib/resend";
 import PurchaseConfirmationEmail from "@/emails/PurchaseConfirmationEmail";
 import ProPlanActivatedEmail from "@/emails/ProPlanActivatedEmail";
 import { convexServer, getConvexServerSecret } from "@/lib/convexServer";
+import { isDemoEmail } from "@/lib/demo";
+import { getEmailAppUrl, getResendFromEmail, toAbsoluteImageUrl } from "@/lib/email";
+import resend from "@/lib/resend";
 
 export async function POST(req: Request) {
 	const body = await req.text();
@@ -74,24 +76,27 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
 		serverSecret,
 	});
 
-	if (
-		session.metadata &&
-		session.metadata.courseTitle &&
-		session.metadata.courseImageUrl &&
-		process.env.NODE_ENV === "production"
-	) {
-		await resend.emails.send({
-			from: "MasterClass <master-class.fun@master-class.fun>",
+	if (isDemoEmail(user.email)) {
+		return;
+	}
+
+	if (session.metadata && session.metadata.courseTitle && session.metadata.courseImageUrl) {
+		const { error } = await resend.emails.send({
+			from: getResendFromEmail(),
 			to: user.email,
 			subject: "Purchase Confirmed",
 			react: PurchaseConfirmationEmail({
 				customerName: user.name,
 				courseTitle: session.metadata?.courseTitle,
-				courseImage: session.metadata?.courseImageUrl,
-				courseUrl: `${process.env.NEXT_PUBLIC_APP_URL}/courses/${courseId}`,
+				courseImage: toAbsoluteImageUrl(session.metadata.courseImageUrl),
+				courseUrl: `${getEmailAppUrl()}/courses/${courseId}`,
 				purchaseAmount: session.amount_total! / 100,
 			}),
 		});
+
+		if (error) {
+			console.error("Resend purchase email error:", error);
+		}
 	}
 }
 
@@ -129,9 +134,9 @@ async function handleSubscriptionUpsert(subscription: Stripe.Subscription, event
 
 	const isCreation = eventType === "customer.subscription.created";
 
-	if (isCreation && process.env.NODE_ENV === "production") {
-		await resend.emails.send({
-			from: "MasterClass <master-class.fun@master-class.fun>",
+	if (isCreation && !isDemoEmail(user.email)) {
+		const { error } = await resend.emails.send({
+			from: getResendFromEmail(),
 			to: user.email,
 			subject: "Welcome to MasterClass Pro!",
 			react: ProPlanActivatedEmail({
@@ -139,9 +144,13 @@ async function handleSubscriptionUpsert(subscription: Stripe.Subscription, event
 				planType,
 				currentPeriodStart: item.current_period_start,
 				currentPeriodEnd: item.current_period_end,
-				url: process.env.NEXT_PUBLIC_APP_URL!,
+				url: getEmailAppUrl(),
 			}),
 		});
+
+		if (error) {
+			console.error("Resend subscription email error:", error);
+		}
 	}
 }
 

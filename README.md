@@ -102,6 +102,8 @@ CONVEX_SERVER_SECRET=
 
 # Resend (Emails)
 RESEND_API_KEY=
+RESEND_FROM_EMAIL="MasterClass <no-reply@master-class.dev>"
+EMAIL_APP_URL=https://master-class.dev
 
 # Upstash (Rate Limiting)
 UPSTASH_REDIS_REST_URL=
@@ -148,7 +150,7 @@ https://<your-deployment>.convex.site/stripe-webhook
 Use the matching webhook signing secret for whichever endpoint you choose.
 
 ### Demo account
-Click **Demo User** in the navbar. The app creates or reuses a Clerk user at `demo@masterclass.dev`, signs that user in, and attaches a Stripe test payment method. Demo enrollments and Pro plans then complete in Stripe test mode without opening the card form.
+Click **Demo User** in the navbar. The app creates or reuses a Clerk user at `demo@masterclass.dev`, signs that user in, and attaches a Stripe test payment method. Demo enrollments and Pro plans then complete in Stripe test mode without opening the card form. Because that demo inbox is shared, checkout asks for an optional personal email and sends the confirmation there through Resend.
 
 After a demo or paid enrollment, open a course and use **Start Course** to launch the player, lesson list, and downloadable materials.
 

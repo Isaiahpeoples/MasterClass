@@ -10,6 +10,7 @@ import { Check, Clock, Loader2, Rocket, Star } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
+import ConfirmationEmailNotice from "@/components/ConfirmationEmailNotice";
 
 const SuccessPageContent = () => {
 	const router = useRouter();
@@ -109,6 +110,9 @@ const SuccessPageContent = () => {
 					<CardDescription className='text-lg md:text-xl'>
 						You&apos;ve successfully subscribed to our {isYearly ? "Yearly" : "Monthly"} Pro plan.
 					</CardDescription>
+					<div className='mt-3'>
+						<ConfirmationEmailNotice />
+					</div>
 				</CardHeader>
 				<CardContent>
 					<div className='space-y-6'>

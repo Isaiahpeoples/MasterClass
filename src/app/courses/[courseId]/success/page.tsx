@@ -9,6 +9,7 @@ import { CheckCircle, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import ConfirmationEmailNotice from "@/components/ConfirmationEmailNotice";
 
 const CourseSuccessPage = ({ params, searchParams }: { params: { courseId: string }; searchParams: { session_id: string } }) => {
 	const { courseId } = params;
@@ -77,6 +78,7 @@ const CourseSuccessPage = ({ params, searchParams }: { params: { courseId: strin
 					<p className='text-xl text-gray-600'>
 						Thank you for enrolling our course. Your journey to new skills and knowledge begins now!
 					</p>
+					<ConfirmationEmailNotice />
 
 					<div className='bg-gray-100 p-4 rounded-md'>
 						<p className='text-sm text-gray-500'>Transaction ID: {session_id}</p>

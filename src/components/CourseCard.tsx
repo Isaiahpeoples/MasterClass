@@ -36,13 +36,15 @@ const CourseCard = ({ course }: CourseCardProps) => {
 				</CardContent>
 			</Link>
 
-			<CardFooter className='flex justify-between items-center p-4 pt-0'>
-				<Badge variant='secondary' className='text-base px-3 py-1'>
+			<CardFooter className='flex flex-col items-stretch gap-3 p-4 pt-0 sm:flex-row sm:items-end sm:justify-between'>
+				<Badge variant='secondary' className='text-base px-3 py-1 w-fit'>
 					${course.price.toFixed(2)}
 				</Badge>
 
 				<SignedIn>
-					<PurchaseButton courseId={course._id} />
+					<div className='w-full sm:max-w-xs'>
+						<PurchaseButton courseId={course._id} />
+					</div>
 				</SignedIn>
 
 				<SignedOut>
