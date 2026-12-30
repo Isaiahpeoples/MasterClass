@@ -50,7 +50,7 @@ This e-commerce application can serve as a **boilerplate** for quickly integrati
 
 ## 📸 Project Screenshot
 <div align="center">
-<img src="https://online-project-images.s3.us-east-2.amazonaws.com/masterclass/masterclass-1.png"  height="95%" width="95%" alt="MasterClass Logo"/>
+<img src="https://online-project-images.s3.us-east-2.amazonaws.com/masterclass/masterclass.png"  height="95%" width="95%" alt="MasterClass Logo"/>
 </div>
 
 *A full-stack course platform with payments, subscriptions, and billing management.*
